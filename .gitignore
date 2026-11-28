@@ -1,3 +1,10 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Import receipts and the textures Godot extracts from the GLB
+# models on import — regenerated on every open, never source.
+# (Adam hit 48 phantom "changes" in GitHub Desktop on 2026-11-28
+# because these were not ignored yet.)
+*.import
+tiles/models/*.png

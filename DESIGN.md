@@ -74,3 +74,23 @@
   resolve to the preserved placeholders (see dungeon_tiles.gd).
 - This landing rides the Git Data API route (gharchive push-dir),
   not push-files: push-files is text-only and GLB/FBX are binary.
+
+## The render selector (2026-11-28, Adam's ask)
+
+The HUD carries a CUBES / 3D TILES selector over the cave field.
+CUBES is the original behaviour. TILES draws each filled cell as a
+3DTile picked by its filled neighbours: each direction with a filled
+neighbour ORs its flag into a mask — NORTH 1, EAST 2, SOUTH 4,
+WEST 8 — and the mask picks the tile. That scheme is Adam's own,
+recalled in chat and then confirmed against the converted geometry
+by raycast: tile 1 is open only at N, tile 3 at N+E (1+2), tile 5
+at N+S (1+4), tile 7 at N+E+S (1+2+4). Masks Adam never saved as
+assets (10, 11, 13, 14) are the saved tiles rotated; the full table
+is DungeonTiles.TILE_FOR_MASK, every entry raycast-verified against
+the real geometry in a driven test (all 14 pass).
+
+Two draft calls, Adam's to pin: mask 0 (a filled cell with no filled
+neighbours) has no tile — it draws as a cube in both modes; mask 15
+(a cell with all four neighbours filled) draws nothing in TILES
+mode — interior floor, no wall faces it. Tiles are 3m, so TILES
+mode lays the same 24x24 grid out at 3m spacing.
