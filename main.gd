@@ -10,10 +10,11 @@ extends Node3D
 
 @onready var _camera: Camera3D = $Camera3D
 @onready var _cave: Node3D = $CaveGenerator
-@onready var _cubes_button: Button = $HUD/ModeBar/CubesButton
-@onready var _tiles_button: Button = $HUD/ModeBar/TilesButton
-@onready var _overview_button: Button = $HUD/ModeBar/OverviewButton
-@onready var _first_person_button: Button = $HUD/ModeBar/FirstPersonButton
+@onready var _cubes_button: Button = %CubesButton
+@onready var _tiles_button: Button = %TilesButton
+@onready var _omni_tunnel_button: Button = %OmniTunnelButton
+@onready var _overview_button: Button = %OverviewButton
+@onready var _first_person_button: Button = %FirstPersonButton
 
 
 func _ready() -> void:
@@ -23,22 +24,33 @@ func _ready() -> void:
 	# what each mode draws. The active mode's button disables itself.
 	_cubes_button.pressed.connect(_on_cubes_pressed)
 	_tiles_button.pressed.connect(_on_tiles_pressed)
+	_omni_tunnel_button.pressed.connect(_on_omni_tunnel_pressed)
 	_overview_button.pressed.connect(_on_overview_pressed)
 	_first_person_button.pressed.connect(_on_first_person_pressed)
 	# The aimed opening view becomes the rig's home pose.
 	_camera.mark_home()
 
 
+func _field_buttons() -> Array[Button]:
+	return [_cubes_button, _tiles_button, _omni_tunnel_button]
+
+
 func _on_cubes_pressed() -> void:
 	_cave.set_render_mode(_cave.RenderMode.CUBES)
-	_cubes_button.disabled = true
-	_tiles_button.disabled = false
+	for b in _field_buttons():
+		b.disabled = b == _cubes_button
 
 
 func _on_tiles_pressed() -> void:
 	_cave.set_render_mode(_cave.RenderMode.TILES)
-	_tiles_button.disabled = true
-	_cubes_button.disabled = false
+	for b in _field_buttons():
+		b.disabled = b == _tiles_button
+
+
+func _on_omni_tunnel_pressed() -> void:
+	_cave.set_render_mode(_cave.RenderMode.OMNI_TUNNEL)
+	for b in _field_buttons():
+		b.disabled = b == _omni_tunnel_button
 
 
 func _on_overview_pressed() -> void:

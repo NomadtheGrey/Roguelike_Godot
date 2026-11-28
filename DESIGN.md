@@ -134,3 +134,20 @@ are three distinct images under alias names (tumbled brick, rough
 dark brick, stone pavers). Conversions in omni/models/ used the
 same Godot route and x100 wrap as the tiles. The 4m module and 8m
 room height are as measured; nothing places these yet.
+
+## Omni Tunnel mode (2026-11-28)
+
+Third FIELD entry. The OmniTunnel set was always a kit (Adam:
+"OmniTunnel was supposed to be a kit. N,E,S,W.") — this mode is
+the assembler that never got built. Per filled cell, at 4m
+spacing: floor and ceiling always, plus the wall piece for every
+side the neighbour mask leaves closed (bit clear = no filled
+neighbour = wall). The pieces share the room centre as origin,
+so assembly is pure inclusion — no offsets, no rotations. An
+interior cell (mask 15) is floor + ceiling only; an isolated cell
+(mask 0) gets all four walls. 283 cells assemble to 1,076 pieces
+(driven-test counted). The pre-built OmniRoom is deliberately
+NOT a selector entry: probed on every axis it is sealed (the
+arch is decoration, not a door), so on the grid it would only
+ever be a box — the models stay in omni/ for the finishing
+phase's data-driven builder instead.

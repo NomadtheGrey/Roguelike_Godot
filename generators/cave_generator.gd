@@ -9,6 +9,12 @@ extends Node3D
 ##
 ## - CUBES: the original's behaviour — one BasicCube per filled cell.
 ## - TILES: one 3DTile per filled cell, chosen by its neighbours.
+## - OMNI_TUNNEL: Adam's Omni kit assembled per filled cell — floor
+##   and ceiling always, plus the wall piece for every side the
+##   mask leaves closed (no filled neighbour there). The kit was
+##   always meant to work this way (Adam, 2026-11-28: "OmniTunnel
+##   was supposed to be a kit. N,E,S,W."); the pieces share the
+##   room centre as origin, so assembly is inclusion, not offsets.
 ##   Each direction whose neighbouring cell is also filled ORs its
 ##   flag into a mask (NORTH 1, EAST 2, SOUTH 4, WEST 8 — Adam's own
 ##   scheme, recalled 2026-11-28 and confirmed against the original
@@ -23,10 +29,20 @@ extends Node3D
 ## nothing in TILES mode: it is interior floor, no wall faces it.
 ## Tiles are 3m, so TILES mode lays the same grid out at 3m spacing.
 
-enum RenderMode { CUBES, TILES }
+enum RenderMode { CUBES, TILES, OMNI_TUNNEL }
 enum Side { NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8 }
 
 const TILE_SPACING := 3.0
+const OMNI_SPACING := 4.0
+
+const OMNI_FLOOR: PackedScene = preload("res://omni/omni_floor.tscn")
+const OMNI_CEILING: PackedScene = preload("res://omni/ceiling.tscn")
+const OMNI_WALLS: Dictionary = {
+	Side.NORTH: preload("res://omni/omni_north.tscn"),
+	Side.EAST: preload("res://omni/omni_east.tscn"),
+	Side.SOUTH: preload("res://omni/omni_south.tscn"),
+	Side.WEST: preload("res://omni/omni_west.tscn"),
+}
 
 var room_count: int = 0
 var room_count_max: int = 3
@@ -78,13 +94,21 @@ func set_render_mode(mode: RenderMode) -> void:
 	_rebuild()
 
 
+func spacing() -> float:
+	# The grid pitch of the current render mode: cubes are 1m,
+	# 3DTiles 3m, Omni pieces 4m.
+	if render_mode == RenderMode.TILES:
+		return TILE_SPACING
+	if render_mode == RenderMode.OMNI_TUNNEL:
+		return OMNI_SPACING
+	return 1.0
+
+
 func field_center() -> Vector3:
 	# World-space centre of the grid at ground level, in whichever
 	# spacing the current render mode lays out. The camera rig uses
 	# it as the first-person entry point.
-	var spacing: float = 1.0
-	if render_mode == RenderMode.TILES:
-		spacing = TILE_SPACING
+	var spacing: float = spacing()
 	var local := Vector3(dungeon_dimensions.x * spacing * 0.5, 0.0, dungeon_dimensions.y * spacing * 0.5)
 	return to_global(local)
 
@@ -94,15 +118,13 @@ func entry_point() -> Vector3:
 	# centre that actually holds a tile (mask 1-14). The raw centre
 	# can land inside a wall or an unfilled gap — a real tile's
 	# centre is guaranteed standing room with walls at its edges.
-	var spacing: float = 1.0
-	if render_mode == RenderMode.TILES:
-		spacing = TILE_SPACING
+	var spacing: float = spacing()
 	var centre: Vector3 = field_center()
 	var best: Vector3 = centre
 	var best_distance: float = INF
 	for cell in _filled:
 		var mask: int = mask_at(cell)
-		if mask == 0 or mask == 15:
+		if render_mode != RenderMode.OMNI_TUNNEL and (mask == 0 or mask == 15):
 			continue
 		var pos := to_global(Vector3(float(cell.x) * spacing, 0.0, float(cell.y) * spacing))
 		var d: float = pos.distance_squared_to(centre)
@@ -155,6 +177,9 @@ func _rebuild() -> void:
 	if render_mode == RenderMode.TILES:
 		_build_tiles()
 		return
+	if render_mode == RenderMode.OMNI_TUNNEL:
+		_build_omni_tunnel()
+		return
 	_build_cubes()
 
 
@@ -188,3 +213,21 @@ func _build_tiles() -> void:
 		inst.position = pos
 		inst.rotation_degrees.y = float(pick["rot"])
 		add_child(inst)
+
+
+
+
+func _build_omni_tunnel() -> void:
+	# The mask reads inverted here: a set bit means the neighbour
+	# cell is filled, so that side stays OPEN; a wall piece goes on
+	# every side whose bit is clear. Floor and ceiling always.
+	for cell in _filled:
+		var mask: int = mask_at(cell)
+		var origin_cell := Node3D.new()
+		origin_cell.position = Vector3(float(cell.x) * OMNI_SPACING, 0.0, float(cell.y) * OMNI_SPACING)
+		add_child(origin_cell)
+		origin_cell.add_child(OMNI_FLOOR.instantiate())
+		origin_cell.add_child(OMNI_CEILING.instantiate())
+		for side in OMNI_WALLS:
+			if mask & side == 0:
+				origin_cell.add_child(OMNI_WALLS[side].instantiate())
