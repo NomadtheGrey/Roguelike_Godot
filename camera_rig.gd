@@ -37,11 +37,25 @@ var _dragging: bool = false
 var _captured: bool = false
 
 
-func mark_home() -> void:
-	# Called once by main.gd after it aims the opening view; that
-	# pose is what OVERVIEW returns to.
-	_home = global_transform
+const HOME_DIRECTION := Vector3(0.0, 16.0, 26.0)
+const HOME_DISTANCE_PER_EXTENT := 1.25
+
+
+func set_home(center: Vector3, extent: float) -> void:
+	# The overview pose is computed from the field being shown
+	# (Adam's reframe ask, 2026-11-28): the original composed
+	# view's angle, pulled back far enough to fit the field's
+	# larger side. Called whenever the field changes; if the
+	# camera is in OVERVIEW it moves at once, otherwise the new
+	# home waits for the next switch back.
+	var direction: Vector3 = HOME_DIRECTION.normalized()
+	var pos: Vector3 = center + direction * (extent * HOME_DISTANCE_PER_EXTENT)
+	var basis: Basis = Basis.looking_at((center - pos).normalized(), Vector3.UP)
+	_home = Transform3D(basis, pos)
 	_has_home = true
+	if view_mode == ViewMode.OVERVIEW:
+		global_transform = _home
+		_sync_angles()
 
 
 func set_overview() -> void:

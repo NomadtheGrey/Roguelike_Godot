@@ -15,6 +15,14 @@ extends Node3D
 ##   always meant to work this way (Adam, 2026-11-28: "OmniTunnel
 ##   was supposed to be a kit. N,E,S,W."); the pieces share the
 ##   room centre as origin, so assembly is inclusion, not offsets.
+##   The vault is stitched from the kit's own pieces (Adam's
+##   fix-it pass, 2026-11-28): a crossing (mask 15) and the
+##   T-junctions take the OmniJunction cap instead of the flat
+##   ceiling; an L-bend takes SWJunc rotated onto the quadrant
+##   the two walls' shoulders leave bare — the corner between
+##   the open sides (rotation table measured off the piece's
+##   bounds, not guessed). Straights, dead ends and isolated
+##   cells keep the flat ceiling: their shoulders already meet.
 ##   Each direction whose neighbouring cell is also filled ORs its
 ##   flag into a mask (NORTH 1, EAST 2, SOUTH 4, WEST 8 — Adam's own
 ##   scheme, recalled 2026-11-28 and confirmed against the original
@@ -28,8 +36,17 @@ extends Node3D
 ## modes. A cell with all four neighbours filled (mask 15) draws
 ## nothing in TILES mode: it is interior floor, no wall faces it.
 ## Tiles are 3m, so TILES mode lays the same grid out at 3m spacing.
+##
+## The grid itself comes from a switchable SOURCE (Adam, 2026-11-28):
+## PERLIN is the original's noise field; BOOK1 reads Adam's hand-drawn
+## test map from maps/Book1.csv — any non-blank cell is filled, and
+## the cell's own text is carried in _values (his 1s are blocks, his
+## 0s a path; the distinction is recorded, not yet acted on).
 
 enum RenderMode { CUBES, TILES, OMNI_TUNNEL }
+enum MapSource { PERLIN, BOOK1 }
+
+const BOOK1_PATH := "res://maps/Book1.csv"
 enum Side { NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8 }
 
 const TILE_SPACING := 3.0
@@ -37,6 +54,15 @@ const OMNI_SPACING := 4.0
 
 const OMNI_FLOOR: PackedScene = preload("res://omni/omni_floor.tscn")
 const OMNI_CEILING: PackedScene = preload("res://omni/ceiling.tscn")
+const OMNI_JUNCTION: PackedScene = preload("res://omni/omni_junction.tscn")
+const OMNI_CORNER: PackedScene = preload("res://omni/sw_junc.tscn")
+# L-bend mask -> SWJunc rotation (degrees Y) that lands it on the
+# quadrant between the bend's two open sides. Measured: at 0 the
+# piece sits SW; each +90 steps it one quadrant clockwise seen
+# from above (SW -> SE -> NE -> NW).
+const OMNI_CORNER_ROTATIONS: Dictionary = {3: 180.0, 6: 90.0, 9: 270.0, 12: 0.0}
+const OMNI_T_MASKS: Array[int] = [7, 11, 13, 14]
+
 const OMNI_WALLS: Dictionary = {
 	Side.NORTH: preload("res://omni/omni_north.tscn"),
 	Side.EAST: preload("res://omni/omni_east.tscn"),
@@ -63,6 +89,12 @@ var basic_tiles: Array[PackedScene] = []
 @export var threshold: float = 0.5
 
 var render_mode: RenderMode = RenderMode.CUBES
+var map_source: MapSource = MapSource.PERLIN
+# The current grid's extents, set by whichever sampler ran: the
+# Perlin field is dungeon_dimensions; a CSV map is its own size.
+var _field_size: Vector2 = Vector2(24, 24)
+# CSV cell text by grid position (BOOK1 source only).
+var _values: Dictionary = {}
 # Filled cells, keyed by grid position. The grid is the fact; the
 # child nodes are only its current drawing.
 var _filled: Dictionary = {}
@@ -94,6 +126,20 @@ func set_render_mode(mode: RenderMode) -> void:
 	_rebuild()
 
 
+func set_map_source(source: MapSource) -> void:
+	if source == map_source:
+		return
+	map_source = source
+	_sample_grid()
+	_rebuild()
+
+
+func cell_value(cell: Vector2i) -> String:
+	# The CSV text of a cell ("" for the Perlin source, or a cell
+	# outside the map).
+	return _values.get(cell, "")
+
+
 func spacing() -> float:
 	# The grid pitch of the current render mode: cubes are 1m,
 	# 3DTiles 3m, Omni pieces 4m.
@@ -109,7 +155,7 @@ func field_center() -> Vector3:
 	# spacing the current render mode lays out. The camera rig uses
 	# it as the first-person entry point.
 	var spacing: float = spacing()
-	var local := Vector3(dungeon_dimensions.x * spacing * 0.5, 0.0, dungeon_dimensions.y * spacing * 0.5)
+	var local := Vector3(_field_size.x * spacing * 0.5, 0.0, _field_size.y * spacing * 0.5)
 	return to_global(local)
 
 
@@ -134,6 +180,12 @@ func entry_point() -> Vector3:
 	return best
 
 
+func field_extent() -> float:
+	# The field's larger side in world units at the current
+	# spacing — how much overview has to fit.
+	return maxf(_field_size.x, _field_size.y) * spacing()
+
+
 func filled_count() -> int:
 	return _filled.size()
 
@@ -155,6 +207,11 @@ func mask_at(cell: Vector2i) -> int:
 
 func _sample_grid() -> void:
 	_filled.clear()
+	_values.clear()
+	if map_source == MapSource.BOOK1:
+		_sample_book1()
+		return
+	_field_size = dungeon_dimensions
 	var y: float = 0.0
 	while y < dungeon_dimensions.y:
 		var x: float = 0.0
@@ -220,14 +277,53 @@ func _build_tiles() -> void:
 func _build_omni_tunnel() -> void:
 	# The mask reads inverted here: a set bit means the neighbour
 	# cell is filled, so that side stays OPEN; a wall piece goes on
-	# every side whose bit is clear. Floor and ceiling always.
+	# every side whose bit is clear. Floor always; the top is
+	# whichever kit piece the mask's shape calls for.
 	for cell in _filled:
 		var mask: int = mask_at(cell)
 		var origin_cell := Node3D.new()
 		origin_cell.position = Vector3(float(cell.x) * OMNI_SPACING, 0.0, float(cell.y) * OMNI_SPACING)
 		add_child(origin_cell)
 		origin_cell.add_child(OMNI_FLOOR.instantiate())
-		origin_cell.add_child(OMNI_CEILING.instantiate())
 		for side in OMNI_WALLS:
 			if mask & side == 0:
 				origin_cell.add_child(OMNI_WALLS[side].instantiate())
+		if mask == 15 or mask in OMNI_T_MASKS:
+			origin_cell.add_child(OMNI_JUNCTION.instantiate())
+			continue
+		if OMNI_CORNER_ROTATIONS.has(mask):
+			var corner: Node3D = OMNI_CORNER.instantiate()
+			corner.rotation_degrees.y = OMNI_CORNER_ROTATIONS[mask]
+			origin_cell.add_child(corner)
+			continue
+		origin_cell.add_child(OMNI_CEILING.instantiate())
+
+
+func _sample_book1() -> void:
+	# Adam's spreadsheet map: row = grid y (his top row is the far
+	# side from the overview camera, as drawn), column = grid x.
+	# Any non-blank cell is filled; its text rides along in _values.
+	var file := FileAccess.open(BOOK1_PATH, FileAccess.READ)
+	if file == null:
+		push_error("BOOK1 map not readable: " + BOOK1_PATH)
+		_field_size = Vector2.ZERO
+		return
+	var lines: PackedStringArray = file.get_as_text().split("\n")
+	# A trailing newline leaves one empty final element that is
+	# not a row of the map.
+	if not lines.is_empty() and lines[lines.size() - 1] == "":
+		lines.remove_at(lines.size() - 1)
+	var row: int = 0
+	var cols: int = 0
+	for line in lines:
+		var cells: PackedStringArray = line.split(",")
+		cols = maxi(cols, cells.size())
+		for col in cells.size():
+			var value: String = cells[col].strip_edges()
+			if value == "":
+				continue
+			var cell := Vector2i(col, row)
+			_filled[cell] = true
+			_values[cell] = value
+		row += 1
+	_field_size = Vector2(float(cols), float(row))
