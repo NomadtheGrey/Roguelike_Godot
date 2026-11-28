@@ -289,11 +289,14 @@ func _build_omni_tunnel() -> void:
 			if mask & side == 0:
 				origin_cell.add_child(OMNI_WALLS[side].instantiate())
 		if mask == 15 or mask in OMNI_T_MASKS:
-			origin_cell.add_child(OMNI_JUNCTION.instantiate())
+			var cap: Node3D = OMNI_JUNCTION.instantiate()
+			_make_double_sided(cap)
+			origin_cell.add_child(cap)
 			continue
 		if OMNI_CORNER_ROTATIONS.has(mask):
 			var corner: Node3D = OMNI_CORNER.instantiate()
 			corner.rotation_degrees.y = OMNI_CORNER_ROTATIONS[mask]
+			_make_double_sided(corner)
 			origin_cell.add_child(corner)
 			continue
 		origin_cell.add_child(OMNI_CEILING.instantiate())
@@ -327,3 +330,30 @@ func _sample_book1() -> void:
 			_values[cell] = value
 		row += 1
 	_field_size = Vector2(float(cols), float(row))
+
+
+var _double_sided: Dictionary = {}
+
+
+func _make_double_sided(piece: Node3D) -> void:
+	# The junction and corner pieces are single shells with
+	# back-face culling: from inside the vault their near faces
+	# cull away and the far shell shows through as floating
+	# shards — the "stalactites" of Adam's 2026-11-28 playtest.
+	# The wall pieces never show this; they were authored
+	# double-skinned (brick + BackColor). Double-side the caps
+	# at assembly time rather than touching the models.
+	for mi in piece.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var mat: Material = mi.mesh.surface_get_material(s)
+			if mat is BaseMaterial3D:
+				mi.set_surface_override_material(s, _double_sided_copy(mat))
+
+
+func _double_sided_copy(mat: Material) -> Material:
+	if _double_sided.has(mat):
+		return _double_sided[mat]
+	var copy: BaseMaterial3D = mat.duplicate()
+	copy.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_double_sided[mat] = copy
+	return copy

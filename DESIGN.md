@@ -183,3 +183,11 @@ ask): the rig keeps the original composed view's angle and
 pulls back 1.25x the field's larger world side from its centre,
 recomputed on every mode or source switch — switching while in
 first person just stores the new home for the next switch back.
+The caps and corners are also double-sided at assembly time:
+they are single shells with back-face culling, so from inside
+the vault their near faces vanished and the far shell showed
+through as floating shards — Adam's playtest word was
+"stalactites". The walls were authored double-skinned and
+never showed it. The models are untouched; the generator
+applies cull-disabled material copies to junction and corner
+pieces only.
