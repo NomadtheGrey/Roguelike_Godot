@@ -163,6 +163,12 @@ func entry_point() -> Vector3:
 	return best
 
 
+func field_extent() -> float:
+	# The field's larger side in world units at the current
+	# spacing — how much overview has to fit.
+	return maxf(_field_size.x, _field_size.y) * spacing()
+
+
 func filled_count() -> int:
 	return _filled.size()
 

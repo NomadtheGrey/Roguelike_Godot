@@ -164,5 +164,8 @@ text is carried on the generator (cell_value) — the 1-vs-0
 distinction is recorded but not yet acted on; rooms-vs-halls is
 its obvious future. All three render modes draw either source,
 and the camera's entry point follows the active grid. The
-overview home pose is still composed for the Perlin field, so
-Book1 sits off-centre in overview for now (first cut).
+overview home also reframes per field (same session, Adam's
+ask): the rig keeps the original composed view's angle and
+pulls back 1.25x the field's larger world side from its centre,
+recomputed on every mode or source switch — switching while in
+first person just stores the new home for the next switch back.
