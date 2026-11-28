@@ -7,4 +7,4 @@
 # (Adam hit 48 phantom "changes" in GitHub Desktop on 2026-11-28
 # because these were not ignored yet.)
 *.import
-tiles/models/*.png
+**/models/*.png
