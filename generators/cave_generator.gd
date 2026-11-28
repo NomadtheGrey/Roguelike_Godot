@@ -243,6 +243,36 @@ func _sample_grid() -> void:
 		y += 1.0
 
 
+
+func _sample_book1() -> void:
+	# Adam's spreadsheet map: row = grid y (his top row is the far
+	# side from the overview camera, as drawn), column = grid x.
+	# Any non-blank cell is filled; its text rides along in _values.
+	var file := FileAccess.open(BOOK1_PATH, FileAccess.READ)
+	if file == null:
+		push_error("BOOK1 map not readable: " + BOOK1_PATH)
+		_field_size = Vector2.ZERO
+		return
+	var lines: PackedStringArray = file.get_as_text().split("\n")
+	# A trailing newline leaves one empty final element that is
+	# not a row of the map.
+	if not lines.is_empty() and lines[lines.size() - 1] == "":
+		lines.remove_at(lines.size() - 1)
+	var row: int = 0
+	var cols: int = 0
+	for line in lines:
+		var cells: PackedStringArray = line.split(",")
+		cols = maxi(cols, cells.size())
+		for col in cells.size():
+			var value: String = cells[col].strip_edges()
+			if value == "":
+				continue
+			var cell := Vector2i(col, row)
+			_filled[cell] = true
+			_values[cell] = value
+		row += 1
+	_field_size = Vector2(float(cols), float(row))
+
 func _rebuild() -> void:
 	for child in get_children():
 		child.queue_free()
