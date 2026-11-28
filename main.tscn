@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="1_main"]
 [ext_resource type="Script" path="res://noise/perlin_test.gd" id="2_perlin"]
 [ext_resource type="Script" path="res://generators/cave_generator.gd" id="3_cave"]
 [ext_resource type="Script" path="res://generators/rooms_generator.gd" id="4_rooms"]
+[ext_resource type="Script" path="res://camera_rig.gd" id="5_rig"]
 
 [sub_resource type="QuadMesh" id="quad"]
 size = Vector2(10, 10)
@@ -13,6 +14,7 @@ script = ExtResource("1_main")
 
 [node name="Camera3D" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 16, 30)
+script = ExtResource("5_rig")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 12, 0)
@@ -38,7 +40,7 @@ script = ExtResource("4_rooms")
 anchors_preset = 0
 offset_left = 12.0
 offset_top = 12.0
-offset_right = 220.0
+offset_right = 460.0
 offset_bottom = 44.0
 theme_override_constants/separation = 8
 
@@ -50,3 +52,12 @@ text = "CUBES"
 [node name="TilesButton" type="Button" parent="HUD/ModeBar"]
 layout_mode = 2
 text = "3D TILES"
+
+[node name="OverviewButton" type="Button" parent="HUD/ModeBar"]
+layout_mode = 2
+disabled = true
+text = "OVERVIEW"
+
+[node name="FirstPersonButton" type="Button" parent="HUD/ModeBar"]
+layout_mode = 2
+text = "FIRST PERSON"

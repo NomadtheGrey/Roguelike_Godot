@@ -94,3 +94,17 @@ neighbours) has no tile — it draws as a cube in both modes; mask 15
 (a cell with all four neighbours filled) draws nothing in TILES
 mode — interior floor, no wall faces it. Tiles are 3m, so TILES
 mode lays the same 24x24 grid out at 3m spacing.
+
+## The view selector (2026-11-28, Adam's ask)
+
+A second HUD selector: OVERVIEW / FIRST PERSON, served by
+camera_rig.gd. OVERVIEW is the opening composed view made movable —
+WASD slides along the view, Q/E sink and rise, right-mouse drag
+looks — for sanity checks. FIRST PERSON drops the camera to 1.7m
+inside the field at the cave generator's entry point (the tiled
+cell nearest the centre; the raw centre can land inside a wall),
+captures the mouse for looking, and walks with WASD. Esc releases
+the mouse; clicking the view captures it again. No collision in
+this pass, deliberately — it is for eyeballing the maze, and walls
+are walked through. Speeds (overview 14 m/s, walk 4.5 m/s, Shift
+triples) and the eye height are first cuts.
