@@ -78,6 +78,40 @@ func set_render_mode(mode: RenderMode) -> void:
 	_rebuild()
 
 
+func field_center() -> Vector3:
+	# World-space centre of the grid at ground level, in whichever
+	# spacing the current render mode lays out. The camera rig uses
+	# it as the first-person entry point.
+	var spacing: float = 1.0
+	if render_mode == RenderMode.TILES:
+		spacing = TILE_SPACING
+	var local := Vector3(dungeon_dimensions.x * spacing * 0.5, 0.0, dungeon_dimensions.y * spacing * 0.5)
+	return to_global(local)
+
+
+func entry_point() -> Vector3:
+	# Where first person enters: the filled cell nearest the field's
+	# centre that actually holds a tile (mask 1-14). The raw centre
+	# can land inside a wall or an unfilled gap — a real tile's
+	# centre is guaranteed standing room with walls at its edges.
+	var spacing: float = 1.0
+	if render_mode == RenderMode.TILES:
+		spacing = TILE_SPACING
+	var centre: Vector3 = field_center()
+	var best: Vector3 = centre
+	var best_distance: float = INF
+	for cell in _filled:
+		var mask: int = mask_at(cell)
+		if mask == 0 or mask == 15:
+			continue
+		var pos := to_global(Vector3(float(cell.x) * spacing, 0.0, float(cell.y) * spacing))
+		var d: float = pos.distance_squared_to(centre)
+		if d < best_distance:
+			best_distance = d
+			best = pos
+	return best
+
+
 func filled_count() -> int:
 	return _filled.size()
 
