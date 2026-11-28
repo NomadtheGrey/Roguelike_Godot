@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_color = Color(0.413, 0.581, 0.750, 1)
+
+[sub_resource type="BoxMesh" id="box"]
+material = SubResource("mat")
+size = Vector3(1, 1, 1)
+
+[node name="Tile8" type="Node3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("box")
