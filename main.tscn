@@ -36,28 +36,65 @@ script = ExtResource("4_rooms")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="ModeBar" type="HBoxContainer" parent="HUD"]
+[node name="Groups" type="VBoxContainer" parent="HUD"]
 anchors_preset = 0
 offset_left = 12.0
 offset_top = 12.0
-offset_right = 460.0
-offset_bottom = 44.0
+offset_right = 300.0
+offset_bottom = 200.0
 theme_override_constants/separation = 8
 
-[node name="CubesButton" type="Button" parent="HUD/ModeBar"]
+[node name="FieldPanel" type="PanelContainer" parent="HUD/Groups"]
+layout_mode = 2
+
+[node name="FieldBox" type="VBoxContainer" parent="HUD/Groups/FieldPanel"]
+layout_mode = 2
+
+[node name="FieldLabel" type="Label" parent="HUD/Groups/FieldPanel/FieldBox"]
+layout_mode = 2
+text = "FIELD"
+
+[node name="FieldRow" type="HBoxContainer" parent="HUD/Groups/FieldPanel/FieldBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CubesButton" type="Button" parent="HUD/Groups/FieldPanel/FieldBox/FieldRow"]
+unique_name_in_owner = true
 layout_mode = 2
 disabled = true
 text = "CUBES"
 
-[node name="TilesButton" type="Button" parent="HUD/ModeBar"]
+[node name="TilesButton" type="Button" parent="HUD/Groups/FieldPanel/FieldBox/FieldRow"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "3D TILES"
 
-[node name="OverviewButton" type="Button" parent="HUD/ModeBar"]
+[node name="OmniTunnelButton" type="Button" parent="HUD/Groups/FieldPanel/FieldBox/FieldRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "OMNI TUNNEL"
+
+[node name="ViewPanel" type="PanelContainer" parent="HUD/Groups"]
+layout_mode = 2
+
+[node name="ViewBox" type="VBoxContainer" parent="HUD/Groups/ViewPanel"]
+layout_mode = 2
+
+[node name="ViewLabel" type="Label" parent="HUD/Groups/ViewPanel/ViewBox"]
+layout_mode = 2
+text = "VIEW"
+
+[node name="ViewRow" type="HBoxContainer" parent="HUD/Groups/ViewPanel/ViewBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OverviewButton" type="Button" parent="HUD/Groups/ViewPanel/ViewBox/ViewRow"]
+unique_name_in_owner = true
 layout_mode = 2
 disabled = true
 text = "OVERVIEW"
 
-[node name="FirstPersonButton" type="Button" parent="HUD/ModeBar"]
+[node name="FirstPersonButton" type="Button" parent="HUD/Groups/ViewPanel/ViewBox/ViewRow"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "FIRST PERSON"
