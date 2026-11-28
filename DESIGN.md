@@ -108,3 +108,29 @@ the mouse; clicking the view captures it again. No collision in
 this pass, deliberately — it is for eyeballing the maze, and walls
 are walked through. Speeds (overview 14 m/s, walk 4.5 m/s, Shift
 triples) and the eye height are first cuts.
+
+## The Omni set (2026-11-28, from Adam's Box)
+
+A second, component-style kit Adam built (SketchUp era, from his
+Box Models/OmniTunnel and Models/OmniRoom folders; no surviving
+Unity project references it). Where a 3DTile is a whole room shell,
+an Omni room is assembled from pieces that all share the room
+centre as their origin — include the pieces a room needs:
+
+- omni_floor / omni_ceiling: 4x4m planes.
+- omni_north / omni_south: 4 wide x 4 high x 2 deep wall pieces;
+  omni_east / omni_west are the same turned (2 x 4 x 4).
+- omni_junction: 4x4 footprint, 2m high. sw_junc: a 2m cube piece.
+- room_hall_junction: a single 4m cube piece.
+- omni_room: a pre-assembled room, 14 meshes, 4 x 8 x 4m (two
+  levels). omni_east_room is a near-room variant of the same
+  bounds from the OmniRoom folder's own OmniEast.fbx (kept under
+  its own name — it is NOT the tunnel folder's OmniEast).
+- omni_tunnel: a pre-assembled tunnel segment, 5 meshes, 4m cube.
+
+Sources preserved in omni/source_fbx/ (binary FBXs, unlike the
+tiles' ASCII ones) with their textures — eight texture files that
+are three distinct images under alias names (tumbled brick, rough
+dark brick, stone pavers). Conversions in omni/models/ used the
+same Godot route and x100 wrap as the tiles. The 4m module and 8m
+room height are as measured; nothing places these yet.
