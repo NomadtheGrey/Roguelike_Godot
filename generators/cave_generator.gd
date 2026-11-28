@@ -1,16 +1,32 @@
 extends Node3D
-## Translation of Generator.cs (Unity 4, RoguelikeTest).
+## Translation of Generator.cs (Unity 4, RoguelikeTest), plus the
+## render-mode selector Adam asked for on 2026-11-28.
 ##
-## Samples Perlin noise over a 24x24 grid (scale 10, threshold 0.5)
-## and instantiates a BasicCube wherever the sample is under the
-## threshold: a cave field, displayed in-scene.
+## The generation is the original's: Perlin noise sampled over a
+## 24x24 grid (scale 10, threshold 0.5); a cell is filled wherever
+## the sample is under the threshold. What changed is only how the
+## filled cells are DRAWN, chosen from the HUD selector:
 ##
-## The original also carried room/hall counters, a Tiles list and a
-## Rooms list it assigned but never used for this generation (its own
-## comment: "for now use the tiles as rooms. Change them to a robust
-## set of rooms later."). Those fields are carried over as-is because
-## this pass is translation, not repair; rooms and halls live for real
-## in rooms_generator.gd, translated from Generator2.cs.
+## - CUBES: the original's behaviour — one BasicCube per filled cell.
+## - TILES: one 3DTile per filled cell, chosen by its neighbours.
+##   Each direction whose neighbouring cell is also filled ORs its
+##   flag into a mask (NORTH 1, EAST 2, SOUTH 4, WEST 8 — Adam's own
+##   scheme, recalled 2026-11-28 and confirmed against the original
+##   geometry: tile 3 really is open at N and E, tile 5 at N and S,
+##   tile 7 at N, E and S). The tile number IS the mask for the
+##   tiles Adam saved; the remaining masks are the same tiles
+##   rotated (see DungeonTiles.TILE_FOR_MASK).
+##
+## Draft calls, Adam's to pin: a filled cell with no filled
+## neighbours (mask 0) has no tile — it draws as a cube in both
+## modes. A cell with all four neighbours filled (mask 15) draws
+## nothing in TILES mode: it is interior floor, no wall faces it.
+## Tiles are 3m, so TILES mode lays the same grid out at 3m spacing.
+
+enum RenderMode { CUBES, TILES }
+enum Side { NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8 }
+
+const TILE_SPACING := 3.0
 
 var room_count: int = 0
 var room_count_max: int = 3
@@ -30,6 +46,11 @@ var basic_tiles: Array[PackedScene] = []
 @export var noise_scale: float = 10.0
 @export var threshold: float = 0.5
 
+var render_mode: RenderMode = RenderMode.CUBES
+# Filled cells, keyed by grid position. The grid is the fact; the
+# child nodes are only its current drawing.
+var _filled: Dictionary = {}
+
 var _noise := FastNoiseLite.new()
 
 
@@ -41,6 +62,43 @@ func _ready() -> void:
 	_noise.frequency = 1.0
 	# For now use the tiles as rooms, exactly as the original did.
 	rooms = tiles
+	_sample_grid()
+	_rebuild()
+
+
+func _process(_delta: float) -> void:
+	# Update was empty in the original; it stays empty here.
+	pass
+
+
+func set_render_mode(mode: RenderMode) -> void:
+	if mode == render_mode:
+		return
+	render_mode = mode
+	_rebuild()
+
+
+func filled_count() -> int:
+	return _filled.size()
+
+
+func mask_at(cell: Vector2i) -> int:
+	# The OR'ed-enum heart of it: a side is open when the neighbour
+	# on that side is filled too, so the two cells connect.
+	var mask: int = 0
+	if _filled.has(cell + Vector2i(0, -1)):
+		mask |= Side.NORTH
+	if _filled.has(cell + Vector2i(1, 0)):
+		mask |= Side.EAST
+	if _filled.has(cell + Vector2i(0, 1)):
+		mask |= Side.SOUTH
+	if _filled.has(cell + Vector2i(-1, 0)):
+		mask |= Side.WEST
+	return mask
+
+
+func _sample_grid() -> void:
+	_filled.clear()
 	var y: float = 0.0
 	while y < dungeon_dimensions.y:
 		var x: float = 0.0
@@ -51,16 +109,48 @@ func _ready() -> void:
 			var y_coord: float = origin.y + y / dungeon_dimensions.y * noise_scale
 			var raw: float = _noise.get_noise_2d(x_coord, y_coord)
 			var sample: float = clampf((raw + 1.0) * 0.5, 0.0, 1.0)
-			# Unity placed at (x, 0, y); Godot is Y-up the same way,
-			# with the grid's y becoming world z.
 			if sample < threshold:
-				var cube: Node3D = basic_cube.instantiate()
-				cube.position = Vector3(x, 0.0, y)
-				add_child(cube)
+				_filled[Vector2i(int(x), int(y))] = true
 			x += 1.0
 		y += 1.0
 
 
-func _process(_delta: float) -> void:
-	# Update was empty in the original; it stays empty here.
-	pass
+func _rebuild() -> void:
+	for child in get_children():
+		child.queue_free()
+	if render_mode == RenderMode.TILES:
+		_build_tiles()
+		return
+	_build_cubes()
+
+
+func _build_cubes() -> void:
+	# Unity placed at (x, 0, y); Godot is Y-up the same way,
+	# with the grid's y becoming world z.
+	for cell in _filled:
+		var cube: Node3D = basic_cube.instantiate()
+		cube.position = Vector3(float(cell.x), 0.0, float(cell.y))
+		add_child(cube)
+
+
+func _build_tiles() -> void:
+	for cell in _filled:
+		var mask: int = mask_at(cell)
+		if mask == 15:
+			# Interior floor: no tile, per the draft call above.
+			continue
+		var pos := Vector3(float(cell.x) * TILE_SPACING, 0.0, float(cell.y) * TILE_SPACING)
+		if mask == 0:
+			# No tile is sealed on all four sides; a lone cell
+			# draws as a cube, per the draft call above.
+			var cube: Node3D = basic_cube.instantiate()
+			cube.position = pos
+			add_child(cube)
+			continue
+		var pick: Dictionary = DungeonTiles.TILE_FOR_MASK[mask]
+		var tile_number: int = pick["tile"]
+		var scene: PackedScene = DungeonTiles.scene_for(tile_number)
+		var inst: Node3D = scene.instantiate()
+		inst.position = pos
+		inst.rotation_degrees.y = float(pick["rot"])
+		add_child(inst)
