@@ -191,3 +191,21 @@ through as floating shards — Adam's playtest word was
 never showed it. The models are untouched; the generator
 applies cull-disabled material copies to junction and corner
 pieces only.
+
+## Stack heights (2026-11-28)
+
+The CSV value is a stack count (Adam's encoding, pinned): the
+number of blocks UNDER the block. It raises the ceiling, never
+the floor — 0 is a regular one-module hall, 1 is two modules of
+headroom, and additional dungeon floors are separate sheets,
+not taller stacks. In OMNI TUNNEL mode a stacked cell builds
+its kit one module up per extra block: plain wall bands (the
+ceiling piece stood on edge, transforms measured) fill the
+lower modules on any side that needs wall, and the usual
+walls/caps sit at the top module. A side facing a filled
+neighbour of equal or greater stack stays a doorway at every
+level; a side facing a shorter neighbour gets its wall at this
+cell's top, so a tall room's wall rises past a hall's roof.
+Book1's three blocks now stand 8m over their halls. CUBES and
+TILES ignore the values (they are Omni-kit semantics), and the
+Perlin field carries none.

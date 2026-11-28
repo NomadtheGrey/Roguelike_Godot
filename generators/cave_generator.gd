@@ -62,6 +62,21 @@ const OMNI_CORNER: PackedScene = preload("res://omni/sw_junc.tscn")
 # from above (SW -> SE -> NE -> NW).
 const OMNI_CORNER_ROTATIONS: Dictionary = {3: 180.0, 6: 90.0, 9: 270.0, 12: 0.0}
 const OMNI_T_MASKS: Array[int] = [7, 11, 13, 14]
+const SIDE_OFFSETS: Dictionary = {
+	Side.NORTH: Vector2i(0, -1),
+	Side.EAST: Vector2i(1, 0),
+	Side.SOUTH: Vector2i(0, 1),
+	Side.WEST: Vector2i(-1, 0),
+}
+# A module of plain wall band: the ceiling piece stood on edge.
+# Per side, the measured rotation and the offset that lands its
+# plane on the cell's edge (y filled in per level at build time).
+const OMNI_BANDS: Dictionary = {
+	Side.NORTH: [Vector3(-90, 0, 0), Vector3(0, 2, 2)],
+	Side.SOUTH: [Vector3(90, 0, 0), Vector3(0, 2, -2)],
+	Side.EAST: [Vector3(0, 0, -90), Vector3(-2, 2, 0)],
+	Side.WEST: [Vector3(0, 0, 90), Vector3(2, 2, 0)],
+}
 
 const OMNI_WALLS: Dictionary = {
 	Side.NORTH: preload("res://omni/omni_north.tscn"),
@@ -274,62 +289,82 @@ func _build_tiles() -> void:
 
 
 
+func _stack_at(cell: Vector2i) -> int:
+	# The CSV stack count: extra modules of headroom over the
+	# regular hall module (Adam's encoding, pinned 2026-11-28:
+	# the number is blocks UNDER the block; it raises the
+	# ceiling, never the floor). The Perlin field carries no
+	# values, so it builds one module everywhere.
+	var value: String = cell_value(cell)
+	if value.is_valid_int():
+		return maxi(0, value.to_int())
+	return 0
+
+
 func _build_omni_tunnel() -> void:
 	# The mask reads inverted here: a set bit means the neighbour
-	# cell is filled, so that side stays OPEN; a wall piece goes on
-	# every side whose bit is clear. Floor always; the top is
-	# whichever kit piece the mask's shape calls for.
+	# cell is filled, so that side stays OPEN; a wall piece goes
+	# on every side whose bit is clear. Floor always; the top is
+	# whichever kit piece the mask's shape calls for. A stacked
+	# cell (see _stack_at) repeats the pattern one module up per
+	# extra block: plain bands fill the lower modules on any side
+	# that needs wall there, and the kit proper sits at the top.
 	for cell in _filled:
 		var mask: int = mask_at(cell)
+		var stack: int = _stack_at(cell)
+		var top: float = float(stack) * OMNI_SPACING
 		var origin_cell := Node3D.new()
 		origin_cell.position = Vector3(float(cell.x) * OMNI_SPACING, 0.0, float(cell.y) * OMNI_SPACING)
 		add_child(origin_cell)
 		origin_cell.add_child(OMNI_FLOOR.instantiate())
 		for side in OMNI_WALLS:
-			if mask & side == 0:
-				origin_cell.add_child(OMNI_WALLS[side].instantiate())
+			_build_omni_side(origin_cell, cell, side, mask, stack, top)
 		if mask == 15 or mask in OMNI_T_MASKS:
 			var cap: Node3D = OMNI_JUNCTION.instantiate()
+			cap.position.y = top
 			_make_double_sided(cap)
 			origin_cell.add_child(cap)
 			continue
 		if OMNI_CORNER_ROTATIONS.has(mask):
 			var corner: Node3D = OMNI_CORNER.instantiate()
 			corner.rotation_degrees.y = OMNI_CORNER_ROTATIONS[mask]
+			corner.position.y = top
 			_make_double_sided(corner)
 			origin_cell.add_child(corner)
 			continue
-		origin_cell.add_child(OMNI_CEILING.instantiate())
+		var ceiling_piece: Node3D = OMNI_CEILING.instantiate()
+		ceiling_piece.position.y = top
+		origin_cell.add_child(ceiling_piece)
 
 
-func _sample_book1() -> void:
-	# Adam's spreadsheet map: row = grid y (his top row is the far
-	# side from the overview camera, as drawn), column = grid x.
-	# Any non-blank cell is filled; its text rides along in _values.
-	var file := FileAccess.open(BOOK1_PATH, FileAccess.READ)
-	if file == null:
-		push_error("BOOK1 map not readable: " + BOOK1_PATH)
-		_field_size = Vector2.ZERO
+func _build_omni_side(origin_cell: Node3D, cell: Vector2i, side: Side, mask: int, stack: int, top: float) -> void:
+	# One side of one cell, over the cell's whole stack. A side
+	# facing a filled neighbour of equal or greater stack is a
+	# doorway at every level: nothing to build. Any other side
+	# is wall from the neighbour's top (or the ground) up: plain
+	# bands for the lower modules, the wall piece at the top.
+	var neighbour: Vector2i = cell + SIDE_OFFSETS[side]
+	var neighbour_filled: bool = _filled.has(neighbour)
+	if neighbour_filled and _stack_at(neighbour) >= stack:
 		return
-	var lines: PackedStringArray = file.get_as_text().split("\n")
-	# A trailing newline leaves one empty final element that is
-	# not a row of the map.
-	if not lines.is_empty() and lines[lines.size() - 1] == "":
-		lines.remove_at(lines.size() - 1)
-	var row: int = 0
-	var cols: int = 0
-	for line in lines:
-		var cells: PackedStringArray = line.split(",")
-		cols = maxi(cols, cells.size())
-		for col in cells.size():
-			var value: String = cells[col].strip_edges()
-			if value == "":
-				continue
-			var cell := Vector2i(col, row)
-			_filled[cell] = true
-			_values[cell] = value
-		row += 1
-	_field_size = Vector2(float(cols), float(row))
+	var first_band: int = 0
+	if neighbour_filled:
+		first_band = _stack_at(neighbour) + 1
+	for level in range(first_band, stack):
+		origin_cell.add_child(_band(side, level))
+	var wall: Node3D = OMNI_WALLS[side].instantiate()
+	wall.position.y = top
+	origin_cell.add_child(wall)
+
+
+func _band(side: Side, level: int) -> Node3D:
+	var spec: Array = OMNI_BANDS[side]
+	var band: Node3D = OMNI_CEILING.instantiate()
+	band.rotation_degrees = spec[0]
+	var offset: Vector3 = spec[1]
+	band.position = Vector3(offset.x, offset.y + float(level) * OMNI_SPACING, offset.z)
+	_make_double_sided(band)
+	return band
 
 
 var _double_sided: Dictionary = {}
