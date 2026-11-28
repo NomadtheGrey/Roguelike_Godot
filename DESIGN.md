@@ -151,3 +151,18 @@ NOT a selector entry: probed on every axis it is sealed (the
 arch is decoration, not a door), so on the grid it would only
 ever be a box — the models stay in omni/ for the finishing
 phase's data-driven builder instead.
+
+## Map sources (2026-11-28)
+
+The FIELD panel carries a second row, SOURCE: PERLIN (the
+original's noise field, 24x24, 283 filled cells) or BOOK1 —
+Adam's hand-drawn test map, read live from maps/Book1.csv at
+switch time. Any non-blank CSV cell is filled; row = grid y,
+column = grid x. Book1 is 9x10 with 41 filled cells: three 3x3
+blocks (value "1") joined by a path (value "0"). Each cell's CSV
+text is carried on the generator (cell_value) — the 1-vs-0
+distinction is recorded but not yet acted on; rooms-vs-halls is
+its obvious future. All three render modes draw either source,
+and the camera's entry point follows the active grid. The
+overview home pose is still composed for the Perlin field, so
+Book1 sits off-centre in overview for now (first cut).

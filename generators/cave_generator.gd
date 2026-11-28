@@ -28,8 +28,17 @@ extends Node3D
 ## modes. A cell with all four neighbours filled (mask 15) draws
 ## nothing in TILES mode: it is interior floor, no wall faces it.
 ## Tiles are 3m, so TILES mode lays the same grid out at 3m spacing.
+##
+## The grid itself comes from a switchable SOURCE (Adam, 2026-11-28):
+## PERLIN is the original's noise field; BOOK1 reads Adam's hand-drawn
+## test map from maps/Book1.csv — any non-blank cell is filled, and
+## the cell's own text is carried in _values (his 1s are blocks, his
+## 0s a path; the distinction is recorded, not yet acted on).
 
 enum RenderMode { CUBES, TILES, OMNI_TUNNEL }
+enum MapSource { PERLIN, BOOK1 }
+
+const BOOK1_PATH := "res://maps/Book1.csv"
 enum Side { NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8 }
 
 const TILE_SPACING := 3.0
@@ -63,6 +72,12 @@ var basic_tiles: Array[PackedScene] = []
 @export var threshold: float = 0.5
 
 var render_mode: RenderMode = RenderMode.CUBES
+var map_source: MapSource = MapSource.PERLIN
+# The current grid's extents, set by whichever sampler ran: the
+# Perlin field is dungeon_dimensions; a CSV map is its own size.
+var _field_size: Vector2 = Vector2(24, 24)
+# CSV cell text by grid position (BOOK1 source only).
+var _values: Dictionary = {}
 # Filled cells, keyed by grid position. The grid is the fact; the
 # child nodes are only its current drawing.
 var _filled: Dictionary = {}
@@ -94,6 +109,20 @@ func set_render_mode(mode: RenderMode) -> void:
 	_rebuild()
 
 
+func set_map_source(source: MapSource) -> void:
+	if source == map_source:
+		return
+	map_source = source
+	_sample_grid()
+	_rebuild()
+
+
+func cell_value(cell: Vector2i) -> String:
+	# The CSV text of a cell ("" for the Perlin source, or a cell
+	# outside the map).
+	return _values.get(cell, "")
+
+
 func spacing() -> float:
 	# The grid pitch of the current render mode: cubes are 1m,
 	# 3DTiles 3m, Omni pieces 4m.
@@ -109,7 +138,7 @@ func field_center() -> Vector3:
 	# spacing the current render mode lays out. The camera rig uses
 	# it as the first-person entry point.
 	var spacing: float = spacing()
-	var local := Vector3(dungeon_dimensions.x * spacing * 0.5, 0.0, dungeon_dimensions.y * spacing * 0.5)
+	var local := Vector3(_field_size.x * spacing * 0.5, 0.0, _field_size.y * spacing * 0.5)
 	return to_global(local)
 
 
@@ -155,6 +184,11 @@ func mask_at(cell: Vector2i) -> int:
 
 func _sample_grid() -> void:
 	_filled.clear()
+	_values.clear()
+	if map_source == MapSource.BOOK1:
+		_sample_book1()
+		return
+	_field_size = dungeon_dimensions
 	var y: float = 0.0
 	while y < dungeon_dimensions.y:
 		var x: float = 0.0
@@ -231,3 +265,33 @@ func _build_omni_tunnel() -> void:
 		for side in OMNI_WALLS:
 			if mask & side == 0:
 				origin_cell.add_child(OMNI_WALLS[side].instantiate())
+
+
+func _sample_book1() -> void:
+	# Adam's spreadsheet map: row = grid y (his top row is the far
+	# side from the overview camera, as drawn), column = grid x.
+	# Any non-blank cell is filled; its text rides along in _values.
+	var file := FileAccess.open(BOOK1_PATH, FileAccess.READ)
+	if file == null:
+		push_error("BOOK1 map not readable: " + BOOK1_PATH)
+		_field_size = Vector2.ZERO
+		return
+	var lines: PackedStringArray = file.get_as_text().split("\n")
+	# A trailing newline leaves one empty final element that is
+	# not a row of the map.
+	if not lines.is_empty() and lines[lines.size() - 1] == "":
+		lines.remove_at(lines.size() - 1)
+	var row: int = 0
+	var cols: int = 0
+	for line in lines:
+		var cells: PackedStringArray = line.split(",")
+		cols = maxi(cols, cells.size())
+		for col in cells.size():
+			var value: String = cells[col].strip_edges()
+			if value == "":
+				continue
+			var cell := Vector2i(col, row)
+			_filled[cell] = true
+			_values[cell] = value
+		row += 1
+	_field_size = Vector2(float(cols), float(row))
