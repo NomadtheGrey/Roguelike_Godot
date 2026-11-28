@@ -52,3 +52,25 @@
   the cave generator instantiated BasicCubes, make_room added a
   room to created_rooms, make_halls remained a no-op, and every
   numbered tile scene loads through DungeonTiles.
+
+## Addendum 2026-11-28 — real tile geometry (Adam's word)
+
+- The placeholder tile scenes are preserved, moved to
+  tiles/placeholders/ (tile_1..12.tscn, unchanged).
+- The original FBX sources live in tiles/source_fbx/ (1, 3, 5, 7,
+  1-meter-block, plus the stone/Circles textures, identical across
+  the four numbered folders, one copy set kept).
+- Blender cannot read these ASCII FBX files, so the conversion ran
+  through Godot itself: FBX imported by Godot (textures resolve
+  when they sit beside the FBX), instanced under a x100 wrapper —
+  the correction for Godot's FBX importer reading the units as
+  centimetres; Adam's Unity setup applied the same x100 globally —
+  and exported with GLTFDocument to tiles/models/*.glb. Each tile
+  GLB carries 2 meshes, 6 materials, 4 embedded images, and a root
+  scale of 100, landing at the true 3m x ~3.02m x 3m in Godot.
+- tiles/tile_1/3/5/7.tscn now instance the GLB models;
+  tiles/basic_cube.tscn instances basic_block.glb (the original
+  BasicCube was the 1-meter block). The remaining numbers still
+  resolve to the preserved placeholders (see dungeon_tiles.gd).
+- This landing rides the Git Data API route (gharchive push-dir),
+  not push-files: push-files is text-only and GLB/FBX are binary.

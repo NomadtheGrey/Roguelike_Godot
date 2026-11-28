@@ -1,13 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
-[sub_resource type="StandardMaterial3D" id="mat"]
-albedo_color = Color(0.750, 0.413, 0.413, 1)
-
-[sub_resource type="BoxMesh" id="box"]
-material = SubResource("mat")
-size = Vector3(1, 1, 1)
+[ext_resource type="PackedScene" path="res://tiles/models/tile_1.glb" id="1_glb"]
 
 [node name="Tile1" type="Node3D"]
 
-[node name="Mesh" type="MeshInstance3D" parent="."]
-mesh = SubResource("box")
+[node name="Model" parent="." instance=ExtResource("1_glb")]

@@ -23,10 +23,15 @@ Adam's word.
   original Start comment (exits -> halls extend a random distance ->
   branches / doors -> more rooms, until a room cap) is carried in
   the script's `_ready` comments. Finishing it is a later phase.
-- **3DTiles -> tiles/** — simple block scenes keyed by the same tile
-  numbers (1-12), plus BasicCube, BasicRoom, and BasicHall blocks.
-  Forensic replication of the Unity prefab geometry was out of
-  scope for this pass. `tiles/dungeon_tiles.gd` is the registry.
+- **3DTiles -> tiles/** — scenes keyed by the same tile numbers
+  (1-12), plus BasicCube, BasicRoom, and BasicHall.
+  `tiles/dungeon_tiles.gd` is the registry. The first pass used
+  placeholder block scenes; those are preserved in
+  tiles/placeholders/. Tiles 1, 3, 5 and 7 now instance the
+  original FBX geometry, converted to GLB in tiles/models/ (FBX
+  sources in tiles/source_fbx/); BasicCube instances the converted
+  1-meter block. The prefab-only numbers (2, 4, 6, 8, 9, 12) still
+  resolve to placeholders until their variants are dissected.
 
 `main.tscn` composes all three pieces side by side, the way
 TestScene1 / TestScene2 held them in the original. `main.gd` is
