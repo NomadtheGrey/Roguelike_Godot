@@ -92,7 +92,7 @@ In this repo: law 1 is Tenet 13 below (GDScript dress), law 5 is Tenet 11.
     Rattle's tenet 11 unchanged.) A comment earns its place three
     ways: provenance (the ruling, the date, the reason), status
     (DRAFT awaiting its pin, or an invariant a future editor would
-	"fix" into a bug), or the obtuse (dense code, explained).
+    "fix" into a bug), or the obtuse (dense code, explained).
     Comments restating the code are deleted on sight; commented-out
     code is never committed.
 
@@ -106,7 +106,7 @@ In this repo: law 1 is Tenet 13 below (GDScript dress), law 5 is Tenet 11.
     condition and return early; set the plain case first and let
     the special case override it; give each branch its own guard.
     The happy path stays at the left margin, and every condition
-	states the case it handles instead of "the other one." The
+    states the case it handles instead of "the other one." The
     whole codebase was refactored to comply the day this tenet
     landed, regression-tested 13/13 — the law is not aspirational.
     (Open question, Adam's to rule: the value-ternary `a if cond
