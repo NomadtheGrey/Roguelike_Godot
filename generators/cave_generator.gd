@@ -15,6 +15,14 @@ extends Node3D
 ##   always meant to work this way (Adam, 2026-11-28: "OmniTunnel
 ##   was supposed to be a kit. N,E,S,W."); the pieces share the
 ##   room centre as origin, so assembly is inclusion, not offsets.
+##   The vault is stitched from the kit's own pieces (Adam's
+##   fix-it pass, 2026-11-28): a crossing (mask 15) and the
+##   T-junctions take the OmniJunction cap instead of the flat
+##   ceiling; an L-bend takes SWJunc rotated onto the quadrant
+##   the two walls' shoulders leave bare — the corner between
+##   the open sides (rotation table measured off the piece's
+##   bounds, not guessed). Straights, dead ends and isolated
+##   cells keep the flat ceiling: their shoulders already meet.
 ##   Each direction whose neighbouring cell is also filled ORs its
 ##   flag into a mask (NORTH 1, EAST 2, SOUTH 4, WEST 8 — Adam's own
 ##   scheme, recalled 2026-11-28 and confirmed against the original
@@ -46,6 +54,15 @@ const OMNI_SPACING := 4.0
 
 const OMNI_FLOOR: PackedScene = preload("res://omni/omni_floor.tscn")
 const OMNI_CEILING: PackedScene = preload("res://omni/ceiling.tscn")
+const OMNI_JUNCTION: PackedScene = preload("res://omni/omni_junction.tscn")
+const OMNI_CORNER: PackedScene = preload("res://omni/sw_junc.tscn")
+# L-bend mask -> SWJunc rotation (degrees Y) that lands it on the
+# quadrant between the bend's two open sides. Measured: at 0 the
+# piece sits SW; each +90 steps it one quadrant clockwise seen
+# from above (SW -> SE -> NE -> NW).
+const OMNI_CORNER_ROTATIONS: Dictionary = {3: 180.0, 6: 90.0, 9: 270.0, 12: 0.0}
+const OMNI_T_MASKS: Array[int] = [7, 11, 13, 14]
+
 const OMNI_WALLS: Dictionary = {
 	Side.NORTH: preload("res://omni/omni_north.tscn"),
 	Side.EAST: preload("res://omni/omni_east.tscn"),
@@ -260,17 +277,26 @@ func _build_tiles() -> void:
 func _build_omni_tunnel() -> void:
 	# The mask reads inverted here: a set bit means the neighbour
 	# cell is filled, so that side stays OPEN; a wall piece goes on
-	# every side whose bit is clear. Floor and ceiling always.
+	# every side whose bit is clear. Floor always; the top is
+	# whichever kit piece the mask's shape calls for.
 	for cell in _filled:
 		var mask: int = mask_at(cell)
 		var origin_cell := Node3D.new()
 		origin_cell.position = Vector3(float(cell.x) * OMNI_SPACING, 0.0, float(cell.y) * OMNI_SPACING)
 		add_child(origin_cell)
 		origin_cell.add_child(OMNI_FLOOR.instantiate())
-		origin_cell.add_child(OMNI_CEILING.instantiate())
 		for side in OMNI_WALLS:
 			if mask & side == 0:
 				origin_cell.add_child(OMNI_WALLS[side].instantiate())
+		if mask == 15 or mask in OMNI_T_MASKS:
+			origin_cell.add_child(OMNI_JUNCTION.instantiate())
+			continue
+		if OMNI_CORNER_ROTATIONS.has(mask):
+			var corner: Node3D = OMNI_CORNER.instantiate()
+			corner.rotation_degrees.y = OMNI_CORNER_ROTATIONS[mask]
+			origin_cell.add_child(corner)
+			continue
+		origin_cell.add_child(OMNI_CEILING.instantiate())
 
 
 func _sample_book1() -> void:

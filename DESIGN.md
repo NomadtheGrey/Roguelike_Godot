@@ -144,9 +144,23 @@ spacing: floor and ceiling always, plus the wall piece for every
 side the neighbour mask leaves closed (bit clear = no filled
 neighbour = wall). The pieces share the room centre as origin,
 so assembly is pure inclusion — no offsets, no rotations. An
-interior cell (mask 15) is floor + ceiling only; an isolated cell
-(mask 0) gets all four walls. 283 cells assemble to 1,076 pieces
-(driven-test counted). The pre-built OmniRoom is deliberately
+283 cells assemble to 1,076 pieces (driven-test counted).
+
+Vault stitching (same day, Adam's "let's see if it's fixable"
+pass): the flat ceiling is now only the fallback for straights,
+dead ends and isolated cells, whose wall shoulders already meet.
+A crossing (mask 15) and the T-junctions take the kit's own
+OmniJunction cap — the 4-way vault piece, arch openings on all
+four faces — and an L-bend takes SWJunc rotated onto the
+quadrant the two walls' shoulders leave bare (the corner
+between the open sides; rotation table measured off the piece,
+0 = SW and +90 steps clockwise from above). Piece count is
+unchanged (the caps swap one-for-one with ceilings); what
+changed is that the vault is now continuous kit geometry
+instead of kit fragments under a flat slab. Whether it LOOKS
+fixed on the Perlin field is Adam's call on playtest — the
+remaining oddity, neighbours' shoulder cross-sections framed
+in openings, is inherent to the pieces. The pre-built OmniRoom is deliberately
 NOT a selector entry: probed on every axis it is sealed (the
 arch is decoration, not a door), so on the grid it would only
 ever be a box — the models stay in omni/ for the finishing
